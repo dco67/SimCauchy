@@ -2,14 +2,16 @@ library(shiny)
 library(shinyWidgets)
 library(ggplot2)
 library(DT)
-library(latex2exp)
+
+fr <- function(x, d = 4) formatC(x, format = "f", digits = d, decimal.mark = ",")
 
 ui <- fluidPage(
-  titlePanel(h3("Distribution de Cauchy")),
+  tags$head(tags$style(HTML("body { font-size: 17px; } table.dataTable { font-size: 16px; }"))),
+  titlePanel(h3("La loi de Cauchy")),
   withMathJax(),
   tags$div(HTML("<script type='text/x-mathjax-config'>
                 MathJax.Hub.Config({
-                tex2jax: {inlineMath: [['$','$'], ['\\(','\\)']]}
+                tex2jax: {inlineMath: [['$','$'], ['\\\\(','\\\\)']]}
                 });
                 </script>
                 ")),
@@ -146,25 +148,31 @@ ui <- fluidPage(
                "La distribution de Cauchy, également connue sous le nom de distribution de Lorentz, est une distribution de probabilité continue ",
                "qui est souvent utilisée en statistique et en physique. Elle est caractérisée par sa densité de probabilité en forme de cloche, ",
                "mais avec des extrémités épaisses qui s'étendent indéfiniment.", p(),
-               "Cette distribution est définie par deux paramètres: le paramètre de localisation, $\\mu$, et $\\gamma$",
+               "Cette distribution est définie par deux paramètres : le paramètre de localisation $x_0$ (la médiane) et le paramètre d'échelle $\\gamma$, ",
                "qui détermine la largeur de la distribution.", p(),
+               div(style = "background:#fff6e0; border-left:5px solid #b07a00; padding:10px 14px; color:#333;",
+                   strong("Une loi sans espérance. "),
+                   "Ses queues sont si épaisses que l'intégrale qui définirait l'espérance ne converge pas : ",
+                   "la loi de Cauchy n'a ni espérance ni variance. La moyenne d'un échantillon ne se stabilise donc pas ",
+                   "quand la taille augmente (onglet ", strong("Moyenne instable"), ")."), p(),
                
                strong("Fonction de densité de probabilité (PDF)"), p(),
                "La fonction de densité de probabilité de la distribution de Cauchy est définie par :",
-               "$$f(x; \\mu, \\gamma) = \\frac{1}{\\pi \\gamma \\left[1+\\left(\\frac{x - \\mu}{\\gamma}\\right)^2\\right]}=\\frac{1}{\\pi}\\left[\\frac{\\gamma}{(x-\\mu)^2+\\gamma^2} \\right]$$", p(),
-               "Notons que cette distribution est équivalente à une distribution de Student non standardisée, $t_{dl=1}$ avec une moyenne $\\mu$ et un écart-type $\\sigma$. ", p(),
+               "$$f(x; x_0, \\gamma) = \\frac{1}{\\pi \\gamma \\left[1+\\left(\\frac{x - x_0}{\\gamma}\\right)^2\\right]}=\\frac{1}{\\pi}\\left[\\frac{\\gamma}{(x-x_0)^2+\\gamma^2} \\right]$$", p(),
+               "Si $T$ suit une loi de Student à 1 degré de liberté, alors $x_0 + \\gamma T$ suit une loi de Cauchy de paramètres $x_0$ et $\\gamma$ : ",
+               "la loi de Cauchy est une loi de Student à 1 degré de liberté, décalée et dilatée. Ses paramètres ne sont ni une moyenne ni un écart-type, qui n'existent pas.", p(),
                
                strong("Distribution de Cauchy standardisée"), p(),
                "$$f(x; 0, 1) = \\frac{1}{\\pi(1+x^2)}$$", p(),
                "Cette distribution est alors équivalente à la distribution de Student avec $dl=1$", p(),
                
                "La fonction cumulative de la distribution de Cauchy est définie par l'expression suivante:", p(),
-               "$$F(x; \\mu, \\gamma) = \\frac{1}{\\pi} \\arctan\\left(\\frac{x - \\mu}{\\gamma}\\right) + \\frac{1}{2}$$", p(),
+               "$$F(x; x_0, \\gamma) = \\frac{1}{\\pi} \\arctan\\left(\\frac{x - x_0}{\\gamma}\\right) + \\frac{1}{2}$$", p(),
                "et la fonction quantile [ou l'inverse de la fonction cumulative] prend la forme:", p(),
-               "$$Q(p; \\mu, \\gamma) = \\mu + \\gamma \\tan\\left[\\pi \\left(p - \\frac{1}{2}\\right)\\right]$$", p(),
+               "$$Q(p; x_0, \\gamma) = x_0 + \\gamma \\tan\\left[\\pi \\left(p - \\frac{1}{2}\\right)\\right]$$", p(),
                
                h5("Paramètres de la Distribution :"),
-               p(HTML("<b>Paramètre de Localisation [μ] :</b> Le paramètre de localisation, correspondant à la médiane, spécifie le point autour duquel la courbe de la distribution est centrée.")),
+               p(HTML("<b>Paramètre de localisation [x<sub>0</sub>] :</b> Le paramètre de localisation, correspondant à la médiane, spécifie le point autour duquel la courbe de la distribution est centrée.")),
                p(HTML("<b>Paramètre d'Échelle (γ) :</b> Le paramètre d'échelle spécifie la largeur de la distribution. Il est également lié à l'étalement des données. Des valeurs plus élevées de γ entraînent une distribution plus large.")),
                
                p("Les graphiques suivants illustrent différentes formes que peut emprunter une distribution de Cauchy, en fonction de ses paramètres:"),
@@ -265,14 +273,30 @@ ui <- fluidPage(
                              )
                            ),
         
+        tabPanel(strong(h4("Moyenne instable")),
+                 h4("La loi des grands nombres ne s'applique pas"),
+                 p("On tire des observations une à une et on suit la moyenne cumulée. Pour une loi normale de même ",
+                   "médiane, la moyenne se stabilise. Pour la loi de Cauchy, de rares valeurs extrêmes la font sauter ",
+                   "sans cesse : elle ne converge vers aucune valeur."),
+                 fluidRow(
+                   column(4, numericInput("n_moy", "Nombre d'observations :", value = 5000, min = 100, max = 100000, step = 500)),
+                   column(4, numericInput("graine_moy", "Graine :", value = 2026, min = 1)),
+                   column(4, br(), actionButton("go_moy", "Tirer", class = "btn-primary"))),
+                 plotOutput("moyPlot", height = "420px"),
+                 p(style = "color:#555;",
+                   "La médiane, elle, se stabilise : la médiane de l'échantillon converge vers x₀ ",
+                   "même pour la loi de Cauchy.")
+        ),
+
         navbarMenu(strong(h4("Exercices")),
-                   tabPanel("Exercise 1A",
+                   tabPanel("Exercice 1A",
 
          fluidRow(
            column(width = 4,
                   h3("Problème"),
                   h4("1A. Durée de vie des batteries"),
-                  p("Un expérimentateur souhaite étudier la durée de vie des batteries d'un certain modèle. Il choisit au hasard 50 batteries et enregistre leur durée de vie en heures. Sachant que la durée de vie des batteries suit une distribution de Cauchy avec une médiane de 200 heures et un paramètre d'échelle de 20 heures, quel est le pourcentage de batteries qui dureront plus de 220 heures ?")
+                  p("Un expérimentateur souhaite étudier la durée de vie des batteries d'un certain modèle. Il choisit au hasard 50 batteries et enregistre leur durée de vie en heures. Sachant que la durée de vie des batteries suit une distribution de Cauchy avec une médiane de 200 heures et un paramètre d'échelle de 20 heures, quel est le pourcentage de batteries qui dureront plus de 220 heures ?"),
+                  p(style = "color:#555;", em("Remarque : une loi de Cauchy accorde une probabilité d'environ 3 % aux durées négatives (P(X < 0) ≈ 0,032). C'est un modèle commode pour l'exercice, mais irréaliste pour une durée de vie."))
                   ),
            column(width = 8,
                   h3("Solutions"),
@@ -324,7 +348,7 @@ cat('%P(X > 220) = ', round(p_percentage, 2), '%')")
 )
 ),
 
-tabPanel("Exercise 1B",
+tabPanel("Exercice 1B",
          
          fluidRow(
            column(width = 4,
@@ -345,9 +369,6 @@ tabPanel("Exercise 1B",
                   wellPanel(
                     style = "background-color: #f5f5f5; border: 1px solid #ddd; padding: 10px;",
                     tags$pre("
-# Charger la librairie permettant l'intégration
-library(pracma)
-
 # Définir la fonction de densité de probabilité
 f_cauchy <- function(x, median, gamma) {
   return(1 / (pi * gamma * (1 + ((x - median) / gamma)^2)))
@@ -356,9 +377,9 @@ f_cauchy <- function(x, median, gamma) {
 median <- 200
 gamma <- 20
 
-# Calculer P(X < 175)
+# Calculer P(X < 175) : intégrale de -Inf à 175
 result <- integrate(f_cauchy, 
-                    Inf, 175, 
+                    -Inf, 175, 
                     median = median, 
                     gamma = gamma)
 
@@ -382,7 +403,7 @@ cat('%P(X < 175) = ', round(p_percentage, 2), '%')")
          )
 ),
 
-tabPanel("Exercise 1C",
+tabPanel("Exercice 1C",
          
          fluidRow(
            column(width = 4,
@@ -440,7 +461,7 @@ cat('%P(175 < X < 220) = ', round(p_percentage, 2), '%')")
          )
 ),
 
-tabPanel("Exercise 1D",
+tabPanel("Exercice 1D",
          fluidRow(
            column(width = 4,
                   h3("Problème"),
@@ -510,16 +531,14 @@ cat('Le temps de réaction qui sépare les 90 % les plus rapides des 10 % les pl
                   "Isolons l'arctangente :", br(),
                   "$$ \\frac{1}{\\pi} \\arctan\\left(\\frac{x_{90} - 0,8}{0,2}\\right) = 0.4 $$", br(),
                   "$$ \\arctan\\left(\\frac{x_{90} - 0.8}{0.2}\\right) = 0.4 \\pi $$", br(),
-                  "Calculons $\\tan(0.4 \\pi)$ :", br(),
-                  "$$ \\tan(0.4 \\pi) \\approx 1.19175359 $$", br(),
+                  "Calculons $\\tan(0{,}4 \\pi)$ (en radians) :", br(),
+                  "$$ \\tan(0{,}4 \\pi) \\approx 3{,}077684 $$", br(),
                   "Nous avons donc :", br(),
-                  "$$ \\frac{x_{90} - 0.8}{0.2} = 1.19175359 $$", br(),
+                  "$$ \\frac{x_{90} - 0{,}8}{0{,}2} = 3{,}077684 $$", br(),
                   "D'où :", br(),
-                  "$$ x_{90} - 0.8 = 0.2 \\times 1.19175359 $$", br(),
-                  "$$ x_{90} - 0.8 = 0.238350718 $$", br(),
-                  "$$ x_{90} = 0.8 + 0.238350718 $$", br(),
-                  "$$ x_{90} \\approx 1.038350718 $$", br(),
-                  "Cependant, en utilisant la fonction `qcauchy` de R, nous trouvons que la valeur exacte est environ 1.415537 secondes. La différence est due aux erreurs induites par les arrondissements."))
+                  "$$ x_{90} = 0{,}8 + 0{,}2 \\times 3{,}077684 \\approx 1{,}4155 \\text{ seconde} $$", br(),
+                  "C'est exactement la valeur fournie par la fonction qcauchy de R (1,415537). ",
+                  "Attention : la tangente doit être calculée en radians ; en degrés, on obtiendrait un résultat faux."))
 )
 )
 )
@@ -571,10 +590,10 @@ server <- function(input, output, session) {
     output$theoretical_density <- renderPlot({
       median <- if (input$input_type) input$median else input$median_num
       gamma <- if (input$input_type) input$gamma else input$gamma_num
-      x <- seq(-50, 50, length.out = 1000)
+      x <- seq(qcauchy(0.01, median, gamma), qcauchy(0.99, median, gamma), length.out = 1000)
       data <- data.frame(x, y = dcauchy(x, location = median, scale = gamma))
       
-      density_equation <- TeX(sprintf("$f(x) = \\frac{1}{\\pi \\cdot %.2f \\left(1 + \\left(\\frac{x - %.2f}{%.2f}\\right)^2\\right)}$", gamma, median, gamma))
+      density_equation <- sprintf("x0 = %s, γ = %s (98 %% centraux de la loi)", fr(median, 2), fr(gamma, 2))
       
       ggplot(data, aes(x, y)) +
         geom_line() +
@@ -593,12 +612,12 @@ server <- function(input, output, session) {
   
   
   output$theoretical_cdf <- renderPlot({
-    median <- input$median
-    gamma <- input$gamma
-    x <- seq(-50, 50, length.out = 1000)
+    median <- parms()$shape
+    gamma <- parms()$scale
+    x <- seq(qcauchy(0.01, median, gamma), qcauchy(0.99, median, gamma), length.out = 1000)
     theoretical_cdf <- data.frame(x, y = pcauchy(x, location = median, scale = gamma))
     
-    cdf_equation <- TeX(sprintf("$F(x) = \\frac{1}{2} + \\frac{1}{\\pi} \\cdot atan\\left(\\frac{x - %.2f}{%.2f}\\right)$", median, gamma))
+    cdf_equation <- sprintf("F(x) = 1/2 + arctan[(x − %s) / %s] / π", fr(median, 2), fr(gamma, 2))
     
     ggplot(theoretical_cdf, aes(x, y)) +
       geom_line(color = "red") +
@@ -625,7 +644,7 @@ server <- function(input, output, session) {
 
       output$empirical_hist <- renderPlot({
         ggplot(data.frame(x = sample_data()), aes(x)) +
-          geom_histogram(aes(y = ..density..), bins = 30, fill = "lightblue", color = "black") +
+          geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
           stat_function(fun = dcauchy, args = list(location = median, scale = gamma), color = "red") +
           xlim(quantile(sample_data(), c(0.05, 0.95))) +
           theme_minimal()
@@ -652,8 +671,10 @@ server <- function(input, output, session) {
       median_est <- median(sample_data())
       iqr_est <- IQR(sample_data())
       gamma_est <- iqr_est / 2
-      updateNumericInput(session, "median", value = median_est)
-      updateNumericInput(session, "gamma", value = gamma_est)
+      updateSliderInput(session, "median", value = median_est)
+      updateSliderInput(session, "gamma", value = gamma_est)
+      updateNumericInput(session, "median_num", value = median_est)
+      updateNumericInput(session, "gamma_num", value = gamma_est)
       
       output$fittedParams <- renderDT({
         datatable(data.frame(Paramètre = c("Médiane", "gamma"), Estimation = round(c(median_est, gamma_est), 4)), options = list(pageLength = 5))
@@ -661,7 +682,7 @@ server <- function(input, output, session) {
       
       output$empirical_hist_sample <- renderPlot({
         ggplot(data.frame(x = sample_data()), aes(x)) +
-          geom_histogram(aes(y = ..density..), bins = 30, fill = "lightblue", color = "black") +
+          geom_histogram(aes(y = after_stat(density)), bins = 30, fill = "lightblue", color = "black") +
           stat_function(fun = dcauchy, args = list(location = median_est, scale = gamma_est), color = "red") +
           labs(title = "Histogramme empirique avec densité ajustée", x = "x", y = "Densité") +
           theme_minimal()
@@ -757,8 +778,8 @@ server <- function(input, output, session) {
     params <- parms()
     withMathJax(
       helpText(
-        "PDF Equation: $$f(x) = \\frac{1}{\\pi \\gamma \\left[1 + \\left( \\frac{x - x_0}{\\gamma} \\right)^2 \\right]}$$",
-        "Where: $x_0$ =", round(params$shape, 6), ", $\\gamma$ =", round(params$scale, 6)
+        "Densité : $$f(x) = \\frac{1}{\\pi \\gamma \\left[1 + \\left( \\frac{x - x_0}{\\gamma} \\right)^2 \\right]}$$",
+        "où $x_0$ =", round(params$shape, 6), ", $\\gamma$ =", round(params$scale, 6)
       )  
     )
   })
@@ -766,15 +787,15 @@ server <- function(input, output, session) {
   output$cdfEquation <- renderUI({
     params <- parms()
     helpText(
-      "CDF Equation: $$F(x) = \\frac{1}{\\pi} \\arctan\\left( \\frac{x - x_0}{\\gamma} \\right) + \\frac{1}{2}$$",
-      "Where: $x_0$ =", round(params$shape, 6), ", $\\gamma$ =", round(params$scale, 6)
+      "Répartition : $$F(x) = \\frac{1}{\\pi} \\arctan\\left( \\frac{x - x_0}{\\gamma} \\right) + \\frac{1}{2}$$",
+      "où $x_0$ =", round(params$shape, 6), ", $\\gamma$ =", round(params$scale, 6)
     )
   })
   
   output$probabilityPlot <- renderPlot({
     params <- parms()
     limdat <- qcauchy(c(0.025, 0.975), location = params$shape, scale = params$scale)
-    x_values <- seq(limdat[1], limdat[2], by = 0.1)
+    x_values <- seq(limdat[1], limdat[2], length.out = 600)
     y_values <- dcauchy(x_values, location = params$shape, scale = params$scale)
     x_value <- input$x_value
     prob <- pcauchy(x_value, location = params$shape, scale = params$scale)
@@ -788,7 +809,7 @@ server <- function(input, output, session) {
     ggplot(df, aes(x = x, y = y)) +
       geom_line() +
       geom_polygon(data = shading_df, aes(x, y), fill = "lightblue", alpha = 0.5) +
-      labs(x = "x", y = "Density", title = "Probability Density Function") +
+      labs(x = "x", y = "Densité", title = "P(X < x) : aire ombrée") +
       xlim(limdat[1], limdat[2]) +
       geom_vline(xintercept = x_value, linetype = "dashed") +
       annotate("text", x = x_value, y = 0, vjust = 1, label = sprintf("x = %.2f", x_value), color = "red")
@@ -822,7 +843,7 @@ server <- function(input, output, session) {
       geom_hline(yintercept = prob_value, linetype = "dashed", color = "blue") +
       geom_vline(xintercept = quantile_value, linetype = "dashed", color = "red") +
       geom_point(x = quantile_value, y = prob_value, color = "black", shape = 16) +
-      labs(x = "Quantile", y = "Cumulative Probability", title = "Quantile Function") +
+      labs(x = "Quantile", y = "Probabilité cumulée", title = "Fonction quantile") +
       ylim(0, 1) +
       xlim(range(x_values))
   })
@@ -831,14 +852,14 @@ server <- function(input, output, session) {
     params <- parms()
     x_value <- input$x_value
     prob <- pcauchy(x_value, location = params$shape, scale = params$scale)
-    paste("P[X <", x_value, "] = ", round(prob, 4))
+    paste0("P(X < ", fr(x_value, 2), ") = ", fr(prob, 4))
   })
   
   computed_quantile <- reactive({
     params <- parms()
     prob_value <- input$prob_value
     quantile <- qcauchy(prob_value, location = params$shape, scale = params$scale)
-    paste("Q[", prob_value, "] = ", round(quantile, 4))
+    paste0("Q(", fr(prob_value, 2), ") = ", fr(quantile, 4))
   })
   
   output$computed_prob <- renderText({
@@ -848,6 +869,25 @@ server <- function(input, output, session) {
   output$computed_quantile <- renderText({
     computed_quantile()
   })
+  moy <- eventReactive(input$go_moy, {
+    n <- max(100, min(100000, input$n_moy)); set.seed(input$graine_moy)
+    x0 <- parms()$shape; g <- parms()$scale
+    xc <- rcauchy(n, x0, g); xn <- rnorm(n, x0, g)
+    i <- unique(round(exp(seq(0, log(n), length.out = 400))))
+    rbind(data.frame(n = i, valeur = (cumsum(xc) / seq_len(n))[i], courbe = "Moyenne cumulée : Cauchy"),
+          data.frame(n = i, valeur = sapply(i, function(k) median(xc[1:k])), courbe = "Médiane cumulée : Cauchy"),
+          data.frame(n = i, valeur = (cumsum(xn) / seq_len(n))[i], courbe = "Moyenne cumulée : normale"))
+  }, ignoreNULL = FALSE)
+  output$moyPlot <- renderPlot({
+    d <- moy()
+    ggplot(d, aes(n, valeur, colour = courbe)) + geom_line(linewidth = 1) +
+      geom_hline(yintercept = parms()$shape, linetype = "dashed") +
+      scale_x_log10() +
+      scale_colour_manual(values = c("#c0392b", "#185fa5", "#27ae60")) +
+      labs(x = "Nombre d'observations (échelle logarithmique)", y = "Valeur", colour = NULL) +
+      theme_minimal(base_size = 16) + theme(legend.position = "bottom", legend.direction = "vertical")
+  })
+
   output$download_data <- downloadHandler(
     filename = function() {
       paste("Cauchy_data-", Sys.Date(), ".csv", sep = "")
@@ -860,4 +900,4 @@ server <- function(input, output, session) {
 
 shinyApp(ui, server)
 
-      
+      
